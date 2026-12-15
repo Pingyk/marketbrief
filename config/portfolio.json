@@ -1,0 +1,26 @@
+{
+  "holdings": [
+    {"name": "E-mini Nasdaq-100 Futures", "ticker": "NQ=F", "category": "US Index Futures"},
+    {"name": "E-mini S&P 500 Futures", "ticker": "ES=F", "category": "US Index Futures"},
+    {"name": "Gold Futures", "ticker": "GC=F", "category": "Precious Metals"},
+    {"name": "Bitcoin Spot", "ticker": "BTC-USD", "category": "Crypto Spot & Perps"},
+    {"name": "Ethereum Spot", "ticker": "ETH-USD", "category": "Crypto Spot & Perps"},
+    {"name": "Solana Spot", "ticker": "SOL-USD", "category": "Crypto Spot & Perps"}
+  ],
+  "longterm_stocks": [
+    "NVDA",
+    "MSFT",
+    "GOOGL",
+    "AMZN",
+    "AVGO",
+    "CEG",
+    "VRT"
+  ],
+  "interest_areas": [
+    "Nasdaq 100 liquidity & rate sensitivity",
+    "Spot crypto ETF flows & perpetual leverage",
+    "Multi-year AI infrastructure, power grid & data center capex",
+    "Durable free-cash-flow compounders & valuation pullbacks"
+  ],
+  "focus_regions": ["US", "Global"]
+}

@@ -37,7 +37,7 @@ class MarketBriefConfig:
                 break
 
         # API keys
-        self.anthropic_api_key = os.environ.get("ANTHROPIC_API_KEY", "")
+        self.gemini_api_key = os.environ.get("GEMINI_API_KEY", "")
         self.fred_api_key = os.environ.get("FRED_API_KEY", "")
         self.sosovalue_api_key = os.environ.get("SOSOVALUE_API_KEY", "")
 
@@ -51,8 +51,8 @@ class MarketBriefConfig:
         self.feishu_app_secret = os.environ.get("FEISHU_APP_SECRET", "")
         self.feishu_chat_id = os.environ.get("FEISHU_CHAT_ID", "")
 
-        # Claude model
-        self.model = os.environ.get("MARKETBRIEF_MODEL", "claude-haiku-4-5-20251001")
+        # Gemini model
+        self.model = os.environ.get("MARKETBRIEF_MODEL", "gemini-4-hydrogen")
 
         # Load structured configs
         self.dashboard = self._load_dashboard()
@@ -64,7 +64,7 @@ class MarketBriefConfig:
 
     @property
     def has_ai(self) -> bool:
-        return bool(self.anthropic_api_key)
+        return bool(self.gemini_api_key)
 
     @property
     def has_telegram(self) -> bool:

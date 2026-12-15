@@ -1,15 +1,17 @@
-"""Claude API orchestration — preflight analysis + report generation.
+"""Gemini API orchestration — preflight analysis + report generation.
 
-If ANTHROPIC_API_KEY is not set, the pipeline still works in data-only mode.
+If GEMINI_API_KEY is not set, the pipeline still works in data-only mode.
 """
 
 from __future__ import annotations
 
+import datetime
 import json
 import logging
 import re
 
-import anthropic
+from google import genai
+from google.genai import types
 
 from marketbrief.core.types import EditorialMemo, PortfolioConfig
 
@@ -26,7 +28,7 @@ Output a single valid JSON object. No preamble, no markdown fences.
 
 {
   "regime": "risk-off|risk-on|rate-shock|rotation|range-bound|event-driven",
-  "regime_signals": ["VIX 22.3 +2.1 → fear", "Gold+DXY both up → safe-haven"],
+  "regime_signals": ["VIX 22.3 +2.1 -> fear", "Gold+DXY both up -> safe-haven"],
   "narratives": [
     {
       "thread": "Short narrative label",
@@ -50,7 +52,7 @@ RULES:
 
 
 def _strip_fences(raw: str) -> str:
-    """Remove markdown code fences from Claude output."""
+    """Remove markdown code fences if present."""
     if raw.startswith("```"):
         raw = re.sub(r"^```(?:json)?\s*", "", raw)
         raw = re.sub(r"\s*```$", "", raw)
@@ -64,7 +66,7 @@ def run_preflight(
     news_titles: list[dict],
     portfolio: PortfolioConfig,
 ) -> EditorialMemo:
-    """Stage 1: editorial thinking layer — lightweight Claude call."""
+    """Stage 1: editorial thinking layer — lightweight Gemini call."""
     if not api_key:
         return EditorialMemo()
 
@@ -79,18 +81,23 @@ def run_preflight(
     )
 
     try:
-        client = anthropic.Anthropic(api_key=api_key)
-        msg = client.messages.create(
+        client = genai.Client(api_key=api_key)
+        response = client.models.generate_content(
             model=model,
-            max_tokens=3000,
-            system=_PREFLIGHT_SYSTEM,
-            messages=[{"role": "user", "content": prompt}],
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=_PREFLIGHT_SYSTEM,
+                response_mime_type="application/json",
+                max_output_tokens=3000,
+                thinking_config=types.ThinkingConfig(thinking_level="low"),
+            ),
         )
-        usage = msg.usage
-        log.info(
-            f"Pre-flight — input: {usage.input_tokens}, output: {usage.output_tokens} tokens"
-        )
-        raw = _strip_fences(msg.content[0].text.strip())
+        if response.usage_metadata:
+            log.info(
+                f"Pre-flight — input: {response.usage_metadata.prompt_token_count}, "
+                f"output: {response.usage_metadata.candidates_token_count} tokens"
+            )
+        raw = _strip_fences((response.text or "").strip())
         memo = json.loads(raw)
         log.info(
             f"Pre-flight regime: {memo.get('regime', '?')} | "
@@ -118,31 +125,30 @@ def run_report(
     Returns parsed JSON dict with _source_index and _editorial_memo.
     """
     if not api_key:
-        log.error("ANTHROPIC_API_KEY not set — cannot generate AI report")
-        return {"_error": "ANTHROPIC_API_KEY not set"}
+        log.error("GEMINI_API_KEY not set — cannot generate AI report")
+        return {"_error": "GEMINI_API_KEY not set"}
 
-    import datetime
-
-    today = datetime.date.today().strftime("%a %b %-d, %Y")
-    weekday = datetime.date.today().strftime("%A")
+    now = datetime.date.today()
+    today = f"{now.strftime('%a %b')} {now.day}, {now.year}"
+    weekday = now.strftime("%A")
     portfolio_str = json.dumps(portfolio.model_dump(), ensure_ascii=False, indent=2)
 
     # Build source index
     source_index = []
-    items_for_claude = []
+    items_for_ai = []
     for item in news_items:
         src_refs = []
         for s in item.get("sources", []):
             idx = len(source_index)
             source_index.append({"name": s["name"], "url": s["url"]})
             src_refs.append(f"S{idx}")
-        items_for_claude.append({
+        items_for_ai.append({
             "title": item["title"],
             "refs": src_refs,
             "kind": item.get("kind", "news"),
         })
 
-    items_json = json.dumps(items_for_claude, ensure_ascii=False)
+    items_json = json.dumps(items_for_ai, ensure_ascii=False)
 
     # Build editorial guidance block
     editorial_block = ""
@@ -164,29 +170,34 @@ def run_report(
         f"{editorial_block}"
         f"=== PORTFOLIO ===\n{portfolio_str}\n\n"
         f"{market_snapshot}\n\n"
-        f"=== RAW ITEMS ({len(items_for_claude)}) ===\n"
+        f"=== RAW ITEMS ({len(items_for_ai)}) ===\n"
         f"Each item has 'refs' — source indices. Use {{\"ref\": \"S0\"}} format.\n"
         f"{items_json}"
     )
 
-    client = anthropic.Anthropic(api_key=api_key)
+    client = genai.Client(api_key=api_key)
     last_error = None
     raw = ""
 
     for attempt in range(1, max_retries + 1):
         try:
-            msg = client.messages.create(
+            response = client.models.generate_content(
                 model=model,
-                max_tokens=16000,
-                system=system_prompt,
-                messages=[{"role": "user", "content": prompt}],
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_prompt,
+                    response_mime_type="application/json",
+                    max_output_tokens=16000,
+                    thinking_config=types.ThinkingConfig(thinking_level="high"),
+                ),
             )
-            usage = msg.usage
-            log.info(
-                f"Claude report (attempt {attempt}/{max_retries}) — "
-                f"input: {usage.input_tokens}, output: {usage.output_tokens} tokens"
-            )
-            raw = _strip_fences(msg.content[0].text.strip())
+            if response.usage_metadata:
+                log.info(
+                    f"Gemini report (attempt {attempt}/{max_retries}) — "
+                    f"input: {response.usage_metadata.prompt_token_count}, "
+                    f"output: {response.usage_metadata.candidates_token_count} tokens"
+                )
+            raw = _strip_fences((response.text or "").strip())
             parsed = json.loads(raw)
             parsed["_source_index"] = source_index
             if editorial_memo:

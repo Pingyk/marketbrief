@@ -1,26 +1,8 @@
-# Environment & secrets
 .env
-.env.local
-
-# Python
+*.env
 __pycache__/
-*.pyc
-*.pyo
-*.egg-info/
-dist/
-build/
-
-# Generated data
-data/
-reports/
-logs/
-*.pdf
-
-# IDE & OS
-.DS_Store
-.vscode/
-.idea/
-*.swp
-
-# Claude Code
-.claude/settings.local.json
+*.py[cod]
+.venv/
+venv/
+.streamlit/secrets.toml
+data/*.json

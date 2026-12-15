@@ -35,7 +35,7 @@ def run_pipeline(
 
     if skip_ai or not cfg.has_ai:
         if not skip_ai:
-            log.info("No ANTHROPIC_API_KEY — running in data-only mode")
+            log.info("No GEMINI_API_KEY — running in data-only mode")
         return _run_data_only(cfg, output_format)
 
     return _run_full(cfg, output_format)
@@ -104,7 +104,7 @@ def _run_full(cfg: MarketBriefConfig, output_format: str) -> dict:
         for i, item in enumerate(news_items if isinstance(news_items, list) else [])
     ]
     editorial_memo = run_preflight(
-        api_key=cfg.anthropic_api_key,
+        api_key=cfg.gemini_api_key,
         model=cfg.model,
         market_snapshot=snapshot_text,
         news_titles=news_titles,
@@ -122,7 +122,7 @@ def _run_full(cfg: MarketBriefConfig, output_format: str) -> dict:
     # Stage 2: Full report generation
     system_prompt = cfg.get_system_prompt()
     report_data = run_report(
-        api_key=cfg.anthropic_api_key,
+        api_key=cfg.gemini_api_key,
         model=cfg.model,
         system_prompt=system_prompt,
         market_snapshot=snapshot_text,

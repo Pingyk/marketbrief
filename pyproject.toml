@@ -12,7 +12,7 @@ requires-python = ">=3.11"
 authors = [
     {name = "yukipan"},
 ]
-keywords = ["market-analysis", "financial-data", "ai", "claude", "telegram", "mcp"]
+keywords = ["market-analysis", "financial-data", "ai", "gemini", "telegram", "mcp"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Financial and Insurance Industry",
@@ -22,7 +22,7 @@ classifiers = [
 ]
 
 dependencies = [
-    "anthropic>=0.84.0",
+    "google-genai>=3.6.1",
     "beautifulsoup4>=4.14.0",
     "feedparser>=6.0.0",
     "httpx>=0.28.0",
